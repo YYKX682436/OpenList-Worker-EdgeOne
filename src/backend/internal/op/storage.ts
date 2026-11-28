@@ -63,6 +63,7 @@ import { AliasDriver } from "../../drivers/alias/driver"
 import { DropboxDriver } from "../../drivers/dropbox/driver"
 import { WpsDriver } from "../../drivers/wps/driver"
 import { Yun139Driver } from "../../drivers/139/driver"
+import { maintain139Authorization } from "../../drivers/139/renewal"
 import { MegaDriver } from "../../drivers/mega/driver"
 import { Pan115ShareDriver } from "../../drivers/115_share/driver"
 import { Pan123ShareDriver } from "../../drivers/123_share/driver"
@@ -1210,6 +1211,12 @@ export async function getDriver(
       )
     }
 
+    if (!deferTokenPersistence) {
+      // Retry due renewals on reads when a scheduled run was missed.
+      await maintain139Authorization(storageConfig).catch(() => {
+        console.warn("[139] automatic renewal persistence failed")
+      })
+    }
     const cacheKey = `${storageConfig.id}_${storageConfig.modified}`
     const cached = driverCache.get(cacheKey)
     if (cached) return cached

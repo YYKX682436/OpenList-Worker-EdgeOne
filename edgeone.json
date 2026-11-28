@@ -35,6 +35,13 @@
   },
   "schedules": [
     {
+      "name": "139-authorization-renewal",
+      "cron": "0 3 * * *",
+      "path": "/api/public/139-maintenance",
+      "method": "GET",
+      "timezone": "Asia/Shanghai"
+    },
+    {
       "name": "token-refresh",
       "cron": "0 2 * * *",
       "path": "/api/task/refresh",

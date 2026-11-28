@@ -17,6 +17,7 @@ import {
   readFormat,
 } from "../internal/model/store/backend"
 import { setUserPassword } from "../pkg/password"
+import { maintain139Storages } from "../drivers/139/renewal"
 import { getOrInitUsers, verifyUserPassword } from "./auth"
 // 脱敏 / 截断 / 摘要 / 建议组装：与全局 503 拦截（index.ts）共用同一套规则
 import {
@@ -352,7 +353,22 @@ publicRouter.get("/env_check", async (c) => {
   })
 })
 
+// Fixed, idempotent maintenance, with no force flag and no credentials or
+// storage metadata in the response. Uses the same due check as normal reads.
+// EdgeOne's scheduler cannot attach the administrator's session header.
+publicRouter.get("/139-maintenance", async (c) => {
+  const result = await maintain139Storages(c.env)
+  c.header("Cache-Control", "no-store")
+  return c.json(
+    { code: result.failed ? 503 : 200, data: result },
+    result.failed ? 503 : 200,
+  )
+})
+
 publicRouter.get("/settings", async (c) => {
+  await maintain139Storages(c.env).catch(() => {
+    console.warn("[139] automatic maintenance unavailable")
+  })
   const db = await getDb(c.env)
 
   // Default settings aligned with Go backend InitialSettings()
