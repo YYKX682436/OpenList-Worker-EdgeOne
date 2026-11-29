@@ -48,7 +48,10 @@ function getEsaBlobBinding(env?: any): any | null {
 async function getEdgeOneStore(namespace: string = "default"): Promise<any | null> {
   try {
     const { getStore } = await import("@edgeone/pages-blob")
-    return getStore(namespace)
+    // The map format stores the entire database in one object. An eventual
+    // read can return an older snapshot after another request has saved it,
+    // and the next write would replace the newer database with that snapshot.
+    return getStore({ name: namespace, consistency: "strong" })
   } catch {
     return null
   }
