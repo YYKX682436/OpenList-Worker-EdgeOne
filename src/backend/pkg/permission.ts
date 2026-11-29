@@ -109,10 +109,31 @@ export function getActualPath(
     basePath = basePath.replace(/\/+$/, "")
   }
 
-  const cleanReq = p.startsWith("/") ? p : `/${p}`
-  if (cleanReq === "/") {
-    return basePath
+  // The storage resolver decodes and normalizes dot segments. Do the same
+  // before joining a non-root base path, so a guest cannot escape it with
+  // /../, encoded slashes, backslashes, or repeated encoding.
+  let decoded = p
+  for (let i = 0; i < 8; i++) {
+    try {
+      const next = decodeURIComponent(decoded)
+      if (next === decoded) break
+      decoded = next
+    } catch {
+      break
+    }
   }
-
-  return `${basePath}${cleanReq}`
+  const segments: string[] = []
+  const cleanSegments = decoded
+    .replace(/\\/g, "/")
+    .replace(/\.{3,}/g, "..")
+    .split("/")
+  for (const segment of cleanSegments) {
+    if (!segment || segment === ".") continue
+    if (segment === "..") {
+      segments.pop()
+      continue
+    }
+    segments.push(segment)
+  }
+  return segments.length ? `${basePath}/${segments.join("/")}` : basePath
 }
