@@ -2050,6 +2050,12 @@ export const saveDb = async (
   //
   // 这样即使某条调用链在读取失败后拿到默认库，也无法把它写回存储。
   // 唯一的例外是调用方明确知情（首次初始化、管理员主动重置）并传入 force。
+  if (dbLastLoadError) {
+    dbWriteBlocked = true
+    console.error("[DB] saveDb BLOCKED: the last persistent read failed; refusing to overwrite configuration.")
+    return false
+  }
+
   const shell = isDbShell(data)
   if (shell && !options?.force) {
     dbWriteBlocked = true

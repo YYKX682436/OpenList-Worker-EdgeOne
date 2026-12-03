@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Hono } from "hono"
 import { setupRouter } from "./router"
+import { __resetDbCacheForTest } from "../internal/model/db"
 
 /**
  * 初始化流程回归测试（对应 issue #62）。
@@ -139,6 +140,22 @@ test("init_status：配置 ADMIN_PASS 时，安装页轮询即可完成初始化
     env,
   )
   assert.equal((await again.json()).data.initialized, true)
+})
+
+test("init_status does not overwrite a newer configuration when ADMIN_PASS is unchanged", async () => {
+  __resetDbCacheForTest()
+  const env: any = kvEnv({ ADMIN_PASS: "auto-init-pass" })
+  const app = buildApp()
+  await app.request("/api/public/init_status", { method: "GET" }, env)
+  const key = "openlist_config"
+  const saved = JSON.parse(env.KV.__store.get(key))
+  saved.storages = [{ id: 1, mount_path: "/newer", driver: "local" }]
+  env.KV.__store.set(key, JSON.stringify(saved))
+
+  // The first request's cached snapshot predates this simulated concurrent write.
+  await app.request("/api/public/init_status", { method: "GET" }, env)
+  const persisted = JSON.parse(env.KV.__store.get(key))
+  assert.equal(persisted.storages[0]?.mount_path, "/newer")
 })
 
 test("init_status：未配置 ADMIN_PASS 时不得写入占位库", async () => {

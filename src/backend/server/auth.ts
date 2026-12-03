@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono"
 import { sign, verify } from "hono/jwt"
-import { getDb, saveDb } from "../internal/model/db"
+import { getDb, getDbLoadError, saveDb } from "../internal/model/db"
 import {
   getJwtSecret,
   getUserFromContext,
@@ -320,6 +320,9 @@ function generateJti(): string {
 // Ensure admin user exists in DB KV space with a default password if unset
 export async function getOrInitUsers(envCtx: any) {
   const db = await getDb(envCtx)
+  if (getDbLoadError()) {
+    throw new Error("Cannot initialize users while persistent configuration is unreadable")
+  }
   if (!db.users || db.users.length === 0) {
     const envPass =
       (envCtx && envCtx.ADMIN_PASS) ||
@@ -407,7 +410,7 @@ export async function getOrInitUsers(envCtx: any) {
       await setUserPassword(admin, envPass)
       db.users = [admin, ...db.users]
       await saveDb(db, envCtx, { force: true })
-    } else if (adminUser && envPass) {
+    } else if (adminUser && envPass && !(await verifyUserPassword(adminUser, envPass))) {
       await setUserPassword(adminUser, envPass)
       await saveDb(db, envCtx, { force: true })
     } else if (adminUser && !isValidFormat) {
@@ -506,6 +509,9 @@ authRouter.post("/login", async (c) => {
   let users: any[]
   if (username === "admin" && configuredAdminPass && rawPassword === configuredAdminPass) {
     db = await getDb(c.env)
+    if (getDbLoadError()) {
+      throw new Error("Cannot authenticate while persistent configuration is unreadable")
+    }
     users = db.users || []
   } else {
     const initialized = await getOrInitUsers(c.env)
@@ -536,8 +542,10 @@ authRouter.post("/login", async (c) => {
       db.users = [matchedUser, ...(db.users || [])]
       users.unshift(matchedUser)
     }
-    await setUserPassword(matchedUser, configuredAdminPass)
-    await saveDb(db, c.env, { force: true })
+    if (!(await verifyUserPassword(matchedUser, configuredAdminPass))) {
+      await setUserPassword(matchedUser, configuredAdminPass)
+      await saveDb(db, c.env, { force: true })
+    }
   }
 
   if (matchedUser) {

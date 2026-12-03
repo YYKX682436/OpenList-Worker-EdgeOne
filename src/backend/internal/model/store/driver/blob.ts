@@ -85,7 +85,7 @@ export const blobDriver: Driver = {
         return await obj.text()  // ESA Blob 返回对象，需要 .text()
       } catch (err) {
         console.warn(`[Blob] ESA get key="${key}" failed:`, err)
-        return null
+        throw err
       }
     }
     
@@ -100,7 +100,7 @@ export const blobDriver: Driver = {
       return typeof v === "string" ? v : JSON.stringify(v)
     } catch (err) {
       console.warn(`[Blob] EdgeOne get key="${key}" failed:`, err)
-      return null
+      throw err
     }
   },
 

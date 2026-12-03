@@ -1,4 +1,4 @@
-import { getDb } from "../internal/model/db"
+import { getDb, isDbTrusted } from "../internal/model/db"
 import { getJwtSecret } from "../server/middlewares"
 import { hmacSha256 } from "./crypto"
 import { getEnableSign } from "../internal/driver/storageopts"
@@ -41,6 +41,8 @@ export interface SignPolicy {
 export async function getSignPolicy(c: any): Promise<SignPolicy> {
   try {
     const db = await getDb(c?.env)
+    // Never allow unsigned downloads using an untrusted fallback configuration.
+    if (!isDbTrusted()) return { enabled: true, expiresIn: 0 }
     const settings: Record<string, string> = {}
     for (const s of db.settings || []) settings[s.key] = s.value
     const signAll = settings.sign_all === "true"
@@ -55,7 +57,7 @@ export async function getSignPolicy(c: any): Promise<SignPolicy> {
       expiresIn: linkExpHours > 0 ? linkExpHours * 3600 : 0,
     }
   } catch {
-    return { enabled: false, expiresIn: 0 }
+    return { enabled: true, expiresIn: 0 }
   }
 }
 
